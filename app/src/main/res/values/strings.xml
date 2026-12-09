@@ -196,6 +196,8 @@
     <string name="skill_timer_query_name">Timer %1$s expires in %2$s</string>
     <string name="skill_timer_query_last">The last timer expires in %1$s</string>
     <string name="skill_timer_none_canceled">OK, no timer was canceled</string>
+    <string name="skill_timer_show">Here are your timers</string>
+    <string name="skill_timer_invalid_duration">Timers must last between one second and 24 hours</string>
     <string name="stt_service_label">Dicio offline speech recognition</string>
     <string name="wake_service_label">Dicio wake word service</string>
     <string name="wake_service_foreground_notification_summary">This notification allows the Dicio

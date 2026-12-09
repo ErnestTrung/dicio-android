@@ -1,30 +1,24 @@
 package org.stypox.dicio.skills.timer
 
-import android.media.Ringtone
-import android.media.RingtoneManager
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioManager
 import android.os.Build
+import android.provider.AlarmClock
 import android.util.Log
-import androidx.annotation.StringRes
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.dicio.skill.context.SkillContext
 import org.dicio.skill.skill.SkillInfo
 import org.dicio.skill.skill.SkillOutput
 import org.dicio.skill.standard.StandardRecognizerData
 import org.dicio.skill.standard.StandardRecognizerSkill
 import org.stypox.dicio.R
-import org.stypox.dicio.sentences.Sentences
 import org.stypox.dicio.sentences.Sentences.Timer
-import org.stypox.dicio.util.StringUtils
 import org.stypox.dicio.util.getString
 import java.time.Duration
 
-// TODO cleanup this skill and use a service to manage timers
-class TimerSkill(
-    correspondingSkillInfo: SkillInfo,
-    data: StandardRecognizerData<Timer>,
-    private val yesNoData: StandardRecognizerData<Sentences.UtilYesNo>,
-) : StandardRecognizerSkill<Timer>(correspondingSkillInfo, data) {
+class TimerSkill(correspondingSkillInfo: SkillInfo, data: StandardRecognizerData<Timer>)
+    : StandardRecognizerSkill<Timer>(correspondingSkillInfo, data) {
 
     override suspend fun generateOutput(ctx: SkillContext, inputData: Timer): SkillOutput {
         return when (inputData) {
@@ -35,183 +29,69 @@ class TimerSkill(
                     setTimer(ctx, inputData.duration.toJavaDuration(), inputData.name)
                 }
             }
-            is Timer.Query -> {
-                queryTimer(ctx, inputData.name)
-            }
+            is Timer.Query -> showTimers(ctx)
             is Timer.Cancel -> {
-                if (inputData.name == null && SET_TIMERS.size > 1) {
-                    TimerOutput.ConfirmCancel(yesNoData) { cancelTimer(ctx, null) }
+                // Android can only dismiss ringing timers, so let the user cancel running ones
+                if (isAlarmRinging(ctx)
+                    && startClockApp(ctx, Intent(AlarmClock.ACTION_DISMISS_TIMER))
+                ) {
+                    TimerOutput.Message(ctx.getString(R.string.skill_timer_canceled))
                 } else {
-                    cancelTimer(ctx, inputData.name)
+                    showTimers(ctx)
                 }
             }
         }
     }
 
-    private suspend fun setTimer(
-        ctx: SkillContext,
-        duration: Duration,
-        name: String?,
-    ): SkillOutput {
-        var ringtone: Ringtone? = null
+    private fun setTimer(ctx: SkillContext, duration: Duration, name: String?): SkillOutput {
+        // clock apps silently ignore lengths outside of the range specified by EXTRA_LENGTH
+        if (duration.seconds !in 1L..MAX_TIMER_SECONDS) {
+            return TimerOutput.Message(ctx.getString(R.string.skill_timer_invalid_duration))
+        }
 
-        val setTimer = withContext(Dispatchers.Main) { SetTimer(
-            duration = duration,
-            name = name,
-            onMillisTickCallback = { milliseconds ->
-                if (milliseconds < 0 && ringtone?.isPlaying == false) {
-                    ringtone?.play()
-                }
-            },
-            onSecondsTickCallback = { seconds ->
-                if (seconds <= 5) {
-                    ctx.speechOutputDevice.speak(
-                        ctx.parserFormatter!!
-                            .pronounceNumber(seconds.toDouble())
-                            .get()
-                    )
-                }
-            },
-            onExpiredCallback = { theName ->
-                // initialize ringtone when the timer has expired (play will be called right after)
-                ringtone = RingtoneManager.getActualDefaultRingtoneUri(
-                    ctx.android, RingtoneManager.TYPE_ALARM
-                )
-                    ?.let {
-                        RingtoneManager.getRingtone(ctx.android, it)
-                    }
-                    ?.also {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                            // on older API versions it is looped manually in onMillisTickCallback
-                            it.isLooping = true
-                        }
-                        it.play()
-                    }
+        val trimmedName = name?.trim()
+        val intent = Intent(AlarmClock.ACTION_SET_TIMER)
+            .putExtra(AlarmClock.EXTRA_LENGTH, duration.seconds.toInt())
+            .putExtra(AlarmClock.EXTRA_SKIP_UI, true)
+        if (trimmedName != null) {
+            intent.putExtra(AlarmClock.EXTRA_MESSAGE, trimmedName)
+        }
 
-                if (ringtone == null) {
-                    // we could not load a ringtone, so we can announce via speech instead
-                    ctx.speechOutputDevice.speak(
-                        formatStringWithName(
-                            ctx.android,
-                            theName,
-                            R.string.skill_timer_expired,
-                            R.string.skill_timer_expired_name
-                        )
-                    )
-                }
-            },
-            onCancelCallback = { timerToCancel ->
-                ringtone?.stop()
-                ringtone = null
-                // removed from setTimers list
-                SET_TIMERS.removeIf { setTimer -> setTimer === timerToCancel }
-            }
-        ) }
+        return if (startClockApp(ctx, intent)) {
+            TimerOutput.Set(duration.toMillis(), trimmedName)
+        } else {
+            TimerOutput.Message(ctx.getString(R.string.no_app_to_open_intent))
+        }
+    }
 
-        SET_TIMERS.add(setTimer)
-
-        return TimerOutput.Set(
-            duration.toMillis(),
-            setTimer.lastTickMillisState,
-            name,
+    private fun showTimers(ctx: SkillContext): SkillOutput {
+        val opened = startClockApp(ctx, Intent(AlarmClock.ACTION_SHOW_TIMERS))
+        return TimerOutput.Message(
+            ctx.getString(if (opened) R.string.skill_timer_show else R.string.no_app_to_open_intent)
         )
     }
 
-    private fun cancelTimer(ctx: SkillContext, name: String?): SkillOutput {
-        val message: String
-        if (SET_TIMERS.isEmpty()) {
-            message = ctx.android
-                .getString(R.string.skill_timer_no_active)
-        } else if (name == null) {
-            message = if (SET_TIMERS.size == 1) {
-                formatStringWithName(
-                    ctx.android,
-                    SET_TIMERS[0].name,
-                    R.string.skill_timer_canceled,
-                    R.string.skill_timer_canceled_name
-                )
-            } else {
-                ctx.getString(R.string.skill_timer_all_canceled)
-            }
-
-            // cancel all timers (copying the SET_TIMERS list, since cancel() is going to remove
-            // the timer from the SET_TIMERS list, and the for loop would break)
-            for (setTimer in SET_TIMERS.toList()) {
-                setTimer.cancel()
-            }
-            if (SET_TIMERS.isNotEmpty()) {
-                Log.w(TAG, "Calling cancel() on all timers did not remove them all from the list")
-                SET_TIMERS.clear()
-            }
-
-        } else {
-            val setTimer = getSetTimerWithSimilarName(name)
-            if (setTimer == null) {
-                message = ctx.android
-                    .getString(R.string.skill_timer_no_active_name, name)
-            } else {
-                message = ctx.android
-                    .getString(R.string.skill_timer_canceled_name, setTimer.name)
-                setTimer.cancel()
-                SET_TIMERS.remove(setTimer)
-            }
-        }
-
-        return TimerOutput.Cancel(message)
+    // shortcut: can't tell timers from alarms, so a ringing alarm is reported as a canceled timer;
+    // upgrade if Android ever allows querying timers
+    private fun isAlarmRinging(ctx: SkillContext): Boolean {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q // needed for ACTION_DISMISS_TIMER
+                && ctx.android.getSystemService(AudioManager::class.java)
+                    .activePlaybackConfigurations
+                    .any { it.audioAttributes.usage == AudioAttributes.USAGE_ALARM }
     }
 
-    private fun queryTimer(ctx: SkillContext, name: String?): SkillOutput {
-        val message = if (SET_TIMERS.isEmpty()) {
-            ctx.getString(R.string.skill_timer_no_active)
-        } else if (name == null) {
-            // no name provided by the user: query the last timer, but adapt the message if only one
-            val lastTimer = SET_TIMERS[SET_TIMERS.size - 1]
-            @StringRes val noNameQueryString: Int = if (SET_TIMERS.size == 1)
-                R.string.skill_timer_query
-            else
-                R.string.skill_timer_query_last
-
-            formatStringWithName(
-                ctx,
-                lastTimer.name,
-                lastTimer.lastTickMillis,
-                noNameQueryString,
-                R.string.skill_timer_query_name
-            )
-
-        } else {
-            val setTimer = getSetTimerWithSimilarName(name)
-            if (setTimer == null) {
-                ctx.getString(R.string.skill_timer_no_active_name, name)
-            } else {
-                ctx.getString(
-                    R.string.skill_timer_query_name, setTimer.name,
-                    getFormattedDuration(ctx.parserFormatter!!, setTimer.lastTickMillis, true)
-                )
-            }
+    private fun startClockApp(ctx: SkillContext, intent: Intent): Boolean {
+        return try {
+            ctx.android.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (e: ActivityNotFoundException) {
+            Log.w(TAG, "No clock app can handle ${intent.action}", e)
+            false
         }
-
-        return TimerOutput.Query(message)
-    }
-
-    private fun getSetTimerWithSimilarName(name: String): SetTimer? {
-        class Pair(val setTimer: SetTimer, val distance: Int)
-        return SET_TIMERS
-            .mapNotNull { setTimer: SetTimer ->
-                setTimer.name?.let { timerName ->
-                    Pair(
-                        setTimer,
-                        StringUtils.customStringDistance(name, timerName)
-                    )
-                }
-            }
-            .filter { pair -> pair.distance < 6 }
-            .minByOrNull { pair -> pair.distance }
-            ?.setTimer
     }
 
     companion object {
-        val SET_TIMERS: MutableList<SetTimer> = ArrayList()
+        private const val MAX_TIMER_SECONDS = 24 * 60 * 60L
         val TAG: String = TimerSkill::class.simpleName!!
     }
 }
