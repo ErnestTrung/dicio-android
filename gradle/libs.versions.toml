@@ -31,6 +31,7 @@ navigation = "2.9.5"
 okhttp = "5.2.0"
 protobufPlugin = "0.9.5"
 protoc = "4.32.1"
+sherpaOnnx = "2.0.3" # downloaded from GitHub releases, see settings.gradle.kts
 unbescape = "1.1.6.RELEASE"
 # used by the UnicodeCldrLanguagesTask plugin as the git commit of the
 # https://github.com/unicode-org/cldr repo to use as a source of data
@@ -93,6 +94,7 @@ test-runner = { module = "androidx.test:runner", version.ref = "androidxTest" }
 test-ui-automator = { module = "androidx.test.uiautomator:uiautomator", version.ref = "androidxTestUiAutomator" }
 unbescape = { module = "org.unbescape:unbescape", version.ref = "unbescape" }
 vosk-android = { module = "com.alphacephei:vosk-android", version.ref = "voskAndroid" }
+sherpa-onnx = { module = "com.k2fsa:sherpa-onnx-static-link-onnxruntime", version.ref = "sherpaOnnx" }
 litert = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }
 permission-flow-android = { module = "dev.shreyaspatil.permission-flow:permission-flow-android", version.ref = "permissionFlow" }
 permission-flow-compose = { module = "dev.shreyaspatil.permission-flow:permission-flow-compose", version.ref = "permissionFlow" }

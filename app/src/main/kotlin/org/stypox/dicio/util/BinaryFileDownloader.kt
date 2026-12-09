@@ -108,9 +108,8 @@ suspend fun downloadBinaryFileWithPartial(
 ) {
     // use a partial file so that the file won't be considered as already downloaded
     // if the download gets interrupted
-    val partialFile = withContext(Dispatchers.IO) {
-        File.createTempFile(file.name, DOT_PART_SUFFIX, cacheDir)
-    }
+    // (always the same one, so that interrupted downloads do not pile up)
+    val partialFile = File(cacheDir, file.name + DOT_PART_SUFFIX)
     partialFile.outputStream().use {
         downloadBinaryFile(response, it, progressCallback)
     }
@@ -138,6 +137,10 @@ suspend fun downloadBinaryFile(
     outputStream: OutputStream,
     progressCallback: (currentBytes: Long, totalBytes: Long) -> Unit,
 ) {
+    if (!response.isSuccessful) {
+        response.close()
+        throw IOException("Can't download file: HTTP ${response.code}")
+    }
     val responseBody = response.body ?: throw IOException("Response doesn't contain a file")
     val totalBytes = response.header(CONTENT_LENGTH)?.toLong() ?: 0
 

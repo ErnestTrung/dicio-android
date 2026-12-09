@@ -80,6 +80,15 @@ android {
         }
     }
 
+    packaging {
+        // Parakeet needs too much RAM for 32-bit devices, so don't ship its libraries there
+        jniLibs.excludes += listOf(
+            "lib/armeabi-v7a/libsherpa-onnx-jni.so",
+            "lib/x86/libsherpa-onnx-jni.so",
+            "lib/x86/libonnxruntime.so",
+        )
+    }
+
     buildFeatures {
         viewBinding = true
         buildConfig = true
@@ -176,6 +185,9 @@ dependencies {
     // Vosk
     implementation(libs.jna) { artifact { type = "aar" } }
     implementation(libs.vosk.android)
+
+    // Parakeet, through sherpa-onnx
+    implementation(libs.sherpa.onnx) { artifact { type = "aar" } }
 
     // LiteRT / Tensorflow Lite
     implementation(libs.litert)
