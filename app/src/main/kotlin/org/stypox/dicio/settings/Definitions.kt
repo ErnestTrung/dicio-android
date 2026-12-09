@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.InvertColors
 import androidx.compose.material.icons.filled.KeyboardAlt
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Minimize
@@ -143,6 +144,12 @@ fun wakeDevice() = ListSetting(
             name = stringResource(R.string.pref_wake_method_disabled),
         )
     )
+)
+
+@Composable
+fun wakeOverlay() = BooleanSetting(
+    title = stringResource(R.string.pref_wake_overlay),
+    icon = Icons.Default.Layers,
 )
 
 @Composable

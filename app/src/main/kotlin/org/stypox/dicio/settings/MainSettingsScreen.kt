@@ -1,7 +1,9 @@
 package org.stypox.dicio.settings
 
 import android.app.Application
+import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -25,12 +27,18 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import org.stypox.dicio.R
 import org.stypox.dicio.io.input.SttInputDevice
 import org.stypox.dicio.settings.datastore.InputDevice
@@ -43,6 +51,7 @@ import org.stypox.dicio.settings.datastore.WakeDevice
 import org.stypox.dicio.settings.ui.SettingsCategoryTitle
 import org.stypox.dicio.settings.ui.SettingsItem
 import org.stypox.dicio.ui.theme.AppTheme
+import org.stypox.dicio.util.ShareUtils
 
 
 @Composable
@@ -143,6 +152,30 @@ private fun MainSettingsScreen(
                 wakeDevice,
                 viewModel::setWakeDevice,
             )
+        }
+        if (wakeDevice != WakeDevice.WAKE_DEVICE_NOTHING &&
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+        ) {
+            item {
+                val context = LocalContext.current
+                var canDrawOverlays by remember {
+                    mutableStateOf(Settings.canDrawOverlays(context))
+                }
+                LifecycleResumeEffect(null) {
+                    canDrawOverlays = Settings.canDrawOverlays(context)
+                    onPauseOrDispose {}
+                }
+                wakeOverlay().Render(canDrawOverlays) {
+                    // the permission can only be changed from the system settings
+                    ShareUtils.openIntentInApp(
+                        context,
+                        Intent(
+                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            "package:${context.packageName}".toUri(),
+                        ),
+                    )
+                }
+            }
         }
         if (wakeDevice == WakeDevice.WAKE_DEVICE_OWW) {
             /* OpenWakeWord-specific settings */

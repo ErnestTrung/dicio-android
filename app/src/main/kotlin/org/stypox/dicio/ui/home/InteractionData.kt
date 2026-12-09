@@ -22,4 +22,16 @@ data class PendingQuestion(
 data class InteractionLog(
     val interactions: List<Interaction>,
     val pendingQuestion: PendingQuestion?,
-)
+) {
+    val answerCount: Int get() = interactions.sumOf { it.questionsAnswers.size }
+
+    /**
+     * @return only the interaction currently taking place, without any interaction that was already
+     * over when there were [previousAnswerCount] answers
+     */
+    fun onlyCurrent(previousAnswerCount: Int): InteractionLog {
+        val lastIsCurrent = answerCount > previousAnswerCount &&
+                pendingQuestion?.continuesLastInteraction != false
+        return copy(interactions = if (lastIsCurrent) interactions.takeLast(1) else listOf())
+    }
+}

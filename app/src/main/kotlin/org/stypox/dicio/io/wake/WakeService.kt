@@ -2,6 +2,7 @@ package org.stypox.dicio.io.wake
 
 import android.Manifest.permission.RECORD_AUDIO
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -17,6 +18,8 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
 import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
@@ -35,6 +38,7 @@ import org.stypox.dicio.R
 import org.stypox.dicio.di.SttInputDeviceWrapper
 import org.stypox.dicio.di.WakeDeviceWrapper
 import org.stypox.dicio.eval.SkillEvaluator
+import org.stypox.dicio.ui.overlay.AssistantOverlayActivity
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
@@ -61,6 +65,12 @@ class WakeService : Service() {
             // if the main activity is neither visible nor in the background,
             // then unload the STT after a while because it would be using resources uselessly
             sttInputDevice.reinitializeToReleaseResources()
+        }
+    }
+
+    private val overlayBlockedRunnable = Runnable {
+        if (overlayPending && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            showTriggeredNotification()
         }
     }
 
@@ -224,10 +234,6 @@ class WakeService : Service() {
     private fun onWakeWordDetected() {
         Log.d(TAG, "Wake word detected")
 
-        val intent = Intent(this, MainActivity::class.java)
-        intent.setAction(ACTION_WAKE_WORD)
-        intent.setFlags(FLAG_ACTIVITY_NEW_TASK)
-
         // Start listening and pass STT events to the skill evaluator.
         // Note that this works even if the MainActivity is opened later!
         sttInputDevice.tryLoad(skillEvaluator::processInputEvent)
@@ -236,44 +242,72 @@ class WakeService : Service() {
         handler.removeCallbacks(releaseSttResourcesRunnable)
         handler.postDelayed(releaseSttResourcesRunnable, RELEASE_STT_RESOURCES_MILLIS)
 
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || MainActivity.isInForeground > 0) {
+        if (MainActivity.isInForeground <= 0 && canShowOverlay()) {
+            // some manufacturers silently block starting activities from the background despite the
+            // "Display over other apps" permission, so fall back to the notification in that case
+            overlayPending = true
+            handler.removeCallbacks(overlayBlockedRunnable)
+            handler.postDelayed(overlayBlockedRunnable, OVERLAY_TIMEOUT_MILLIS)
+            startActivity(getWakeWordIntent(AssistantOverlayActivity::class.java))
+
+        } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || MainActivity.isInForeground > 0) {
             // start the activity directly on versions prior to Android 10,
             // or if the MainActivity is already running in the foreground
-            startActivity(intent)
+            startActivity(getWakeWordIntent(MainActivity::class.java))
 
         } else {
             // Android 10+ does not allow starting activities from the background,
             // so show a full-screen notification instead, which does actually result in starting
             // the activity from the background if the phone is off and Do Not Disturb is not active
-            // Maybe we could also use the "Display over other apps" permission?
-
-            val channel = NotificationChannel(
-                TRIGGERED_NOTIFICATION_CHANNEL_ID,
-                getString(R.string.wake_service_triggered_notification),
-                NotificationManager.IMPORTANCE_HIGH
-            )
-            channel.description = getString(R.string.wake_service_triggered_notification_summary)
-            notificationManager.createNotificationChannel(channel)
-
-            val pendingIntent = PendingIntent.getActivity(
-                this,
-                0,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
-
-            val notification = NotificationCompat.Builder(this, TRIGGERED_NOTIFICATION_CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_hearing_white)
-                .setContentTitle(getString(R.string.wake_service_triggered_notification))
-                .setStyle(NotificationCompat.BigTextStyle().bigText(
-                    getString(R.string.wake_service_triggered_notification_summary)))
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setFullScreenIntent(pendingIntent, true)
-                .build()
-
-            notificationManager.cancel(TRIGGERED_NOTIFICATION_ID)
-            notificationManager.notify(TRIGGERED_NOTIFICATION_ID, notification)
+            showTriggeredNotification()
         }
+    }
+
+    private fun getWakeWordIntent(activity: Class<*>): Intent {
+        return Intent(this, activity)
+            .setAction(ACTION_WAKE_WORD)
+            .setFlags(FLAG_ACTIVITY_NEW_TASK)
+    }
+
+    /**
+     * When the screen is off or locked, [MainActivity] is used instead, since it can turn on the
+     * screen and show above the lock screen.
+     */
+    private fun canShowOverlay(): Boolean {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+                Settings.canDrawOverlays(this) &&
+                getSystemService(this, PowerManager::class.java)?.isInteractive == true &&
+                getSystemService(this, KeyguardManager::class.java)?.isKeyguardLocked == false
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun showTriggeredNotification() {
+        val channel = NotificationChannel(
+            TRIGGERED_NOTIFICATION_CHANNEL_ID,
+            getString(R.string.wake_service_triggered_notification),
+            NotificationManager.IMPORTANCE_HIGH
+        )
+        channel.description = getString(R.string.wake_service_triggered_notification_summary)
+        notificationManager.createNotificationChannel(channel)
+
+        val pendingIntent = PendingIntent.getActivity(
+            this,
+            0,
+            getWakeWordIntent(MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val notification = NotificationCompat.Builder(this, TRIGGERED_NOTIFICATION_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_hearing_white)
+            .setContentTitle(getString(R.string.wake_service_triggered_notification))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(
+                getString(R.string.wake_service_triggered_notification_summary)))
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setFullScreenIntent(pendingIntent, true)
+            .build()
+
+        notificationManager.cancel(TRIGGERED_NOTIFICATION_ID)
+        notificationManager.notify(TRIGGERED_NOTIFICATION_ID, notification)
     }
 
     companion object {
@@ -342,14 +376,19 @@ class WakeService : Service() {
 
         /**
          * On Android 10+ cancels any notification telling the user that the Dicio wake word was
-         * triggered, which is not needed anymore after the main activity starts.
+         * triggered, which is not needed anymore after the main activity or the overlay start.
          */
         fun cancelTriggeredNotification(context: Context) {
+            overlayPending = false
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 getSystemService(context, NotificationManager::class.java)
                     ?.cancel(TRIGGERED_NOTIFICATION_ID)
             }
         }
+
+        // whether the overlay was started, but has not appeared on screen yet
+        @Volatile
+        private var overlayPending = false
 
         private val lastHeard = AtomicReference<Instant>()
 
@@ -364,6 +403,7 @@ class WakeService : Service() {
         private const val START_NOTIFICATION_ID = 48019274
         private const val TRIGGERED_NOTIFICATION_ID = 601398647
         private const val WAKE_WORD_BACKOFF_MILLIS = 4000L
+        private const val OVERLAY_TIMEOUT_MILLIS = 2000L
         private const val ACTION_STOP_WAKE_SERVICE =
             "org.stypox.dicio.io.wake.WakeService.ACTION_STOP"
         private const val RELEASE_STT_RESOURCES_MILLIS = 1000L * 60 * 5 // 5 minutes

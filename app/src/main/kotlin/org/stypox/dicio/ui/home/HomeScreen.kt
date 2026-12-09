@@ -25,6 +25,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.shreyaspatil.permissionflow.compose.rememberPermissionFlowRequestLauncher
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -46,10 +47,11 @@ import org.stypox.dicio.util.checkPermissions
 import org.stypox.dicio.util.getNonGrantedSecurePermissions
 import kotlin.math.abs
 
+/**
+ * Makes [skillEvaluator] ask for permissions through the current activity while it is resumed.
+ */
 @Composable
-fun HomeScreen(
-    navigationIcon: @Composable () -> Unit,
-) {
+fun PermissionRequesterEffect(skillEvaluator: SkillEvaluator) {
     val channel = remember { Channel<Boolean>() }
     val coroutineScope = rememberCoroutineScope()
     val launcher = rememberPermissionFlowRequestLauncher { isGranted ->
@@ -82,10 +84,20 @@ fun HomeScreen(
         return channel.receive()
     }
 
+    // assign permissionRequester at every resume, because `launcher` changes when the activity is
+    // recreated, and because another activity might have set its own in the meantime
+    LifecycleResumeEffect(skillEvaluator) {
+        skillEvaluator.permissionRequester = ::requestPermissions
+        onPauseOrDispose {}
+    }
+}
+
+@Composable
+fun HomeScreen(
+    navigationIcon: @Composable () -> Unit,
+) {
     val viewModel: HomeScreenViewModel = hiltViewModel()
-    // keep assigning permissionRequester at every recomposition because `launcher` changes when
-    // the activity is recreated (no rememberSaveable is available)
-    viewModel.skillEvaluator.permissionRequester = ::requestPermissions
+    PermissionRequesterEffect(viewModel.skillEvaluator)
 
     val enabledSkillsInfo = viewModel.skillHandler.enabledSkillsInfo.collectAsState()
     val interactionsState = viewModel.skillEvaluator.state.collectAsState()
