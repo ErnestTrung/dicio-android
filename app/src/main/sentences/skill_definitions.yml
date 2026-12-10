@@ -109,6 +109,11 @@ skills:
           - id: name
             type: string
 
+  - id: notes
+    specificity: high
+    sentences:
+      - id: take
+
   - id: util_yes_no
     specificity: high
     sentences:

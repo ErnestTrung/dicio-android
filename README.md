@@ -43,6 +43,7 @@ Currently Dicio answers questions about:
 - **wake word control**: turn on/off the wakeword - _Stop listening_
 - **notifications**: reads all notifications currently in the status bar - _What are my notifications?_
 - **flashlight**: turn on/off the phone flashlight - _Turn on the flashlight_
+- **notes**: dictate a note and add it to your notes app - _Take a note_
 
 ## Speech to text
 

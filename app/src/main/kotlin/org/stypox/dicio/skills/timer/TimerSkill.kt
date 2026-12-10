@@ -1,11 +1,13 @@
 package org.stypox.dicio.skills.timer
 
+import android.app.ActivityManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.os.Build
 import android.provider.AlarmClock
+import android.provider.Settings
 import android.util.Log
 import org.dicio.skill.context.SkillContext
 import org.dicio.skill.skill.SkillInfo
@@ -33,7 +35,7 @@ class TimerSkill(correspondingSkillInfo: SkillInfo, data: StandardRecognizerData
             is Timer.Cancel -> {
                 // Android can only dismiss ringing timers, so let the user cancel running ones
                 if (isAlarmRinging(ctx)
-                    && startClockApp(ctx, Intent(AlarmClock.ACTION_DISMISS_TIMER))
+                    && startClockApp(ctx, Intent(AlarmClock.ACTION_DISMISS_TIMER)) == null
                 ) {
                     TimerOutput.Message(ctx.getString(R.string.skill_timer_canceled))
                 } else {
@@ -57,17 +59,14 @@ class TimerSkill(correspondingSkillInfo: SkillInfo, data: StandardRecognizerData
             intent.putExtra(AlarmClock.EXTRA_MESSAGE, trimmedName)
         }
 
-        return if (startClockApp(ctx, intent)) {
-            TimerOutput.Set(duration.toMillis(), trimmedName)
-        } else {
-            TimerOutput.Message(ctx.getString(R.string.no_app_to_open_intent))
-        }
+        return startClockApp(ctx, intent)?.let { TimerOutput.Message(it) }
+            ?: TimerOutput.Set(duration.toMillis(), trimmedName)
     }
 
     private fun showTimers(ctx: SkillContext): SkillOutput {
-        val opened = startClockApp(ctx, Intent(AlarmClock.ACTION_SHOW_TIMERS))
         return TimerOutput.Message(
-            ctx.getString(if (opened) R.string.skill_timer_show else R.string.no_app_to_open_intent)
+            startClockApp(ctx, Intent(AlarmClock.ACTION_SHOW_TIMERS))
+                ?: ctx.getString(R.string.skill_timer_show)
         )
     }
 
@@ -80,14 +79,31 @@ class TimerSkill(correspondingSkillInfo: SkillInfo, data: StandardRecognizerData
                     .any { it.audioAttributes.usage == AudioAttributes.USAGE_ALARM }
     }
 
-    private fun startClockApp(ctx: SkillContext, intent: Intent): Boolean {
+    /**
+     * @return null if the clock app was opened, otherwise the message to tell the user
+     */
+    private fun startClockApp(ctx: SkillContext, intent: Intent): String? {
+        if (!canStartActivities(ctx)) {
+            return ctx.getString(R.string.skill_timer_background)
+        }
         return try {
             ctx.android.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            true
+            null
         } catch (e: ActivityNotFoundException) {
             Log.w(TAG, "No clock app can handle ${intent.action}", e)
-            false
+            ctx.getString(R.string.no_app_to_open_intent)
         }
+    }
+
+    // Android 10+ silently blocks starting activities while Dicio is in the background (e.g. when
+    // triggered by the wake word), unless Dicio is allowed to display over other apps
+    private fun canStartActivities(ctx: SkillContext): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || Settings.canDrawOverlays(ctx.android)) {
+            return true
+        }
+        val state = ActivityManager.RunningAppProcessInfo()
+        ActivityManager.getMyMemoryState(state)
+        return state.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
     }
 
     companion object {
