@@ -76,6 +76,9 @@ class SpeechOutputDeviceWrapper @Inject constructor(
     override val isSpeaking: Boolean
         get() = wrappedSpeechDevice.isSpeaking
 
+    /** Loudness (0..1) of what is being said out loud right now, null if nothing is. */
+    fun speechLevel(): Float? = (wrappedSpeechDevice as? AndroidTtsSpeechDevice)?.speechLevel()
+
     override fun runWhenFinishedSpeaking(runnable: Runnable) {
         wrappedSpeechDevice.runWhenFinishedSpeaking(runnable)
     }
