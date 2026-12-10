@@ -1,0 +1,9 @@
+syntax = "proto3";
+
+option java_package = "org.stypox.dicio.skills.notes";
+option java_multiple_files = true;
+
+message SkillSettingsNotes {
+  // empty means automatic
+  string notes_app_package = 1;
+}

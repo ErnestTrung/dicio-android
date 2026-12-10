@@ -125,6 +125,8 @@ class ListSetting<T>(
         val name: String,
         val description: String? = null,
         val icon: ImageVector? = null,
+        // shown as a header above this value, to start a new section in the chooser dialog
+        val sectionTitle: String? = null,
     )
 
     @Composable
@@ -187,16 +189,28 @@ class ListSetting<T>(
                         .padding(horizontal = 16.dp)
                 ) {
                     items(possibleValues) {
-                        ListSettingChooserDialogItem(
-                            name = it.name,
-                            description = it.description,
-                            icon = it.icon,
-                            selected = it.value == value,
-                            onClick = {
-                                onValueChange(it.value)
-                                onDismissRequest()
+                        Column {
+                            if (it.sectionTitle != null) {
+                                Text(
+                                    text = it.sectionTitle,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(
+                                        start = 8.dp, top = 12.dp, end = 8.dp, bottom = 4.dp
+                                    ),
+                                )
                             }
-                        )
+                            ListSettingChooserDialogItem(
+                                name = it.name,
+                                description = it.description,
+                                icon = it.icon,
+                                selected = it.value == value,
+                                onClick = {
+                                    onValueChange(it.value)
+                                    onDismissRequest()
+                                }
+                            )
+                        }
                     }
                 }
                 TextButton(
