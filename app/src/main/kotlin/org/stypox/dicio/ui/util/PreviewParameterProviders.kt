@@ -143,6 +143,7 @@ class SttStatesPreviews : CollectionPreviewParameterProvider<SttState>(listOf(
 
 class WakeStatesPreviews : CollectionPreviewParameterProvider<WakeState>(listOf(
     WakeState.NotDownloaded,
+    WakeState.NoModel,
     WakeState.Downloading(Progress(0, 0, 987654, 0)),
     WakeState.Downloading(Progress(1, 2, 987654, 1234567)),
     WakeState.ErrorDownloading(Exception("ErrorDownloading exception")),

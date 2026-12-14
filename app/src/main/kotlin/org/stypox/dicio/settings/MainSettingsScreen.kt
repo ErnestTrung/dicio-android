@@ -86,7 +86,7 @@ private fun MainSettingsScreen(
     val settings by viewModel.settingsState.collectAsState()
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
         if (it != null) {
-            viewModel.addOwwUserWakeFile(it)
+            viewModel.addUserWakeFile(it)
         }
     }
 
@@ -198,6 +198,16 @@ private fun MainSettingsScreen(
                         description = stringResource(R.string.pref_wake_custom_delete_summary),
                     )
                 }
+            }
+        } else if (wakeDevice == WakeDevice.WAKE_DEVICE_LIVEKIT) {
+            item {
+                // importing again replaces the current model
+                SettingsItem(
+                    modifier = Modifier.clickable { importLauncher.launch(arrayOf("*/*")) },
+                    title = stringResource(R.string.pref_wake_custom_import),
+                    icon = Icons.Default.UploadFile,
+                    description = stringResource(R.string.pref_wake_custom_import_summary_livekit),
+                )
             }
         }
         item {

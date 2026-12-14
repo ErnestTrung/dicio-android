@@ -86,6 +86,7 @@ android {
             "lib/armeabi-v7a/libsherpa-onnx-jni.so",
             "lib/x86/libsherpa-onnx-jni.so",
             "lib/x86/libonnxruntime.so",
+            "lib/x86/libonnxruntime4j_jni.so", // useless without libonnxruntime.so
         )
     }
 
@@ -191,6 +192,9 @@ dependencies {
 
     // LiteRT / Tensorflow Lite
     implementation(libs.litert)
+
+    // livekit-wakeword
+    implementation(libs.onnxruntime.android)
 
     // OkHttp
     implementation(platform(libs.okhttp.bom))

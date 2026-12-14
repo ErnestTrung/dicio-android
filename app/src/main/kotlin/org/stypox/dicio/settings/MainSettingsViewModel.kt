@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.stypox.dicio.di.WakeDeviceWrapper
+import org.stypox.dicio.io.wake.importWakeModelFile
+import org.stypox.dicio.io.wake.livekit.LiveKitWakeWordDevice
 import org.stypox.dicio.io.wake.oww.OpenWakeWordDevice
 import org.stypox.dicio.settings.datastore.InputDevice
 import org.stypox.dicio.settings.datastore.Language
@@ -43,9 +45,15 @@ class MainSettingsViewModel @Inject constructor(
 
     val isHeyDicio: StateFlow<Boolean> = wakeDeviceWrapper?.isHeyDicio ?: MutableStateFlow(true)
 
-    fun addOwwUserWakeFile(uri: Uri) {
+    fun addUserWakeFile(uri: Uri) {
         viewModelScope.launch {
-            OpenWakeWordDevice.addUserWakeFile(getApplication(), uri)
+            if (settingsState.value.wakeDevice == WakeDevice.WAKE_DEVICE_LIVEKIT) {
+                importWakeModelFile(
+                    getApplication(), uri, LiveKitWakeWordDevice.modelFile(getApplication())
+                )
+            } else {
+                OpenWakeWordDevice.addUserWakeFile(getApplication(), uri)
+            }
             wakeDeviceWrapper?.reinitialize()
         }
     }

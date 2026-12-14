@@ -1,6 +1,38 @@
 package org.stypox.dicio.io.wake
 
+import android.content.Context
+import android.net.Uri
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+
+/**
+ * Copies the model file picked by the user at [source] to [target], replacing any previous one.
+ */
+suspend fun importWakeModelFile(context: Context, source: Uri, target: File) {
+    // Use a partial file to ensure atomicity
+    withContext(Dispatchers.IO) {
+        val partialFile = File.createTempFile(target.name, ".part", context.cacheDir)
+        val inputStream = context.contentResolver.openInputStream(source)
+        if (inputStream != null) {
+            inputStream.use { source ->
+                partialFile.outputStream().use {
+                    source.copyTo(it)
+                }
+            }
+
+            // Remove the previous file if it already exists
+            target.delete()
+            target.parentFile?.mkdirs()
+            val renameOk = partialFile.renameTo(target)
+            if (!renameOk) {
+                throw IOException("Cannot rename partial file $partialFile to actual file $target")
+            }
+        }
+    }
+}
 
 interface WakeDevice {
     val state: StateFlow<WakeState>

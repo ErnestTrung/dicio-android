@@ -14,6 +14,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.stypox.dicio.io.wake.WakeDevice
 import org.stypox.dicio.io.wake.WakeState
+import org.stypox.dicio.io.wake.importWakeModelFile
 import org.stypox.dicio.ui.util.Progress
 import org.stypox.dicio.util.FileToDownload
 import org.stypox.dicio.util.downloadBinaryFilesWithPartial
@@ -133,29 +134,8 @@ class OpenWakeWordDevice(
         private fun userWakeFile(context: Context) =
             File(context.filesDir, "openWakeWord/userwake.tflite")
 
-        suspend fun addUserWakeFile(context: Context, source: Uri) {
-            // Use a partial file to ensure atomicity
-            val userWakeFile = userWakeFile(context)
-            withContext(Dispatchers.IO) {
-                val partialFile = File.createTempFile(userWakeFile.name, ".part", context.cacheDir)
-                val inputStream = context.contentResolver.openInputStream(source)
-                if (inputStream != null) {
-                    inputStream.use { source ->
-                        partialFile.outputStream().use {
-                            source.copyTo(it)
-                        }
-                    }
-
-                    // Remove the previous file if it already exists
-                    userWakeFile.delete()
-                    userWakeFile.parentFile?.mkdirs()
-                    val renameOk = partialFile.renameTo(userWakeFile)
-                    if (!renameOk) {
-                        throw IOException("Cannot rename partial file $partialFile to actual file $userWakeFile")
-                    }
-                }
-            }
-        }
+        suspend fun addUserWakeFile(context: Context, source: Uri) =
+            importWakeModelFile(context, source, userWakeFile(context))
 
         suspend fun removeUserWakeFile(context: Context) {
             withContext(Dispatchers.IO) {

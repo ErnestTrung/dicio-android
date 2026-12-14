@@ -66,6 +66,7 @@ fun WakeWordWidget(
 
     } else when (wakeState) {
         WakeState.NotDownloaded,
+        WakeState.NoModel,
         is WakeState.Downloading,
         is WakeState.ErrorDownloading,
         is WakeState.ErrorLoading -> WakeWordWidgetImpl(
@@ -109,6 +110,8 @@ fun WakeWordWidgetImpl(
                 }
             } else if (wakeState is WakeState.ErrorLoading) {
                 stringResource(R.string.wake_word_error_loading)
+            } else if (wakeState is WakeState.NoModel) {
+                stringResource(R.string.wake_word_import_model)
             } else {
                 stringResource(R.string.wake_word_setup_description)
             },

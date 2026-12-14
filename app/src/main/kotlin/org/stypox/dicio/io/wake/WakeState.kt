@@ -11,6 +11,11 @@ sealed interface WakeState {
 
     data object NotDownloaded : WakeState
 
+    /**
+     * The device has nothing to download, and needs a model imported by the user from settings.
+     */
+    data object NoModel : WakeState
+
     data class Downloading(
         val progress: Progress,
     ) : WakeState

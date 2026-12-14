@@ -141,11 +141,15 @@ fun wakeDevice() = ListSetting(
     title = stringResource(R.string.pref_wake_method),
     icon = Icons.Default.Hearing,
     description = stringResource(R.string.pref_wake_method_summary),
-    possibleValues = listOf(
+    possibleValues = listOfNotNull(
         ListSetting.Value(
             value = WakeDevice.WAKE_DEVICE_OWW,
             name = stringResource(R.string.pref_wake_method_openwakeword),
         ),
+        ListSetting.Value(
+            value = WakeDevice.WAKE_DEVICE_LIVEKIT,
+            name = stringResource(R.string.pref_wake_method_livekit),
+        ).takeIf { Build.SUPPORTED_ABIS[0] != "x86" }, // libonnxruntime.so is excluded for x86
         ListSetting.Value(
             value = WakeDevice.WAKE_DEVICE_NOTHING,
             name = stringResource(R.string.pref_wake_method_disabled),
