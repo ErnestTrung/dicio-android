@@ -12,6 +12,7 @@ import java.io.IOException
 
 class LiveKitWakeWordDevice(
     @ApplicationContext appContext: Context,
+    private val sensitivity: Int,
 ) : WakeDevice {
     private val modelFile = modelFile(appContext)
     private val _state = MutableStateFlow(stateFromModelFile())
@@ -36,7 +37,7 @@ class LiveKitWakeWordDevice(
 
             try {
                 _state.value = WakeState.Loading
-                model = LiveKitWakeWordModel(modelFile)
+                model = LiveKitWakeWordModel(modelFile, sensitivity)
                 _state.value = WakeState.Loaded
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to load model", t)

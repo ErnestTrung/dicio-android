@@ -21,4 +21,5 @@ message UserSettings {
     WakeDevice wake_device = 8;
     SttPlaySound stt_play_sound = 9;
     int32 stt_silence_duration = 10;
+    int32 wake_sensitivity = 11; // 0 keeps the model's threshold, see adjustWakeThreshold()
 }

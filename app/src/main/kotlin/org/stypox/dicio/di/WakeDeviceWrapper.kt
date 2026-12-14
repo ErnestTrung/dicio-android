@@ -71,6 +71,8 @@ interface WakeDeviceWrapper {
 }
 
 typealias DataStoreWakeDevice = org.stypox.dicio.settings.datastore.WakeDevice
+// the device and the sensitivity, since changing either requires rebuilding the device
+typealias WakeSetting = Pair<DataStoreWakeDevice, Int>
 
 class WakeDeviceWrapperImpl(
     @param:ApplicationContext private val appContext: Context,
@@ -79,7 +81,7 @@ class WakeDeviceWrapperImpl(
 ) : WakeDeviceWrapper {
     private val scope = CoroutineScope(Dispatchers.Default)
 
-    private var currentSetting: DataStoreWakeDevice
+    private var currentSetting: WakeSetting
     private var lastFrameHadWrongSize = false
 
     // null means that the user has not enabled any STT input device
@@ -93,7 +95,7 @@ class WakeDeviceWrapperImpl(
         // Run blocking, because the data store is always available right away since LocaleManager
         // also initializes in a blocking way from the same data store.
         val (firstWakeDeviceSetting, nextWakeDeviceFlow) = dataStore.data
-            .map { it.wakeDevice }
+            .map { it.wakeDevice to it.wakeSensitivity }
             .distinctUntilChangedBlockingFirst()
 
         currentSetting = firstWakeDeviceSetting
@@ -118,7 +120,7 @@ class WakeDeviceWrapperImpl(
         }
     }
 
-    private fun changeWakeDeviceTo(setting: DataStoreWakeDevice) {
+    private fun changeWakeDeviceTo(setting: WakeSetting) {
         Log.d(TAG, "changeWakeDeviceTo($setting) called")
         currentSetting = setting
         val newWakeDevice = buildInputDevice(setting)
@@ -129,12 +131,13 @@ class WakeDeviceWrapperImpl(
         }
     }
 
-    private fun buildInputDevice(setting: DataStoreWakeDevice): WakeDevice? {
-        return when (setting) {
+    private fun buildInputDevice(setting: WakeSetting): WakeDevice? {
+        val (device, sensitivity) = setting
+        return when (device) {
             UNRECOGNIZED,
             WAKE_DEVICE_UNSET,
-            WAKE_DEVICE_OWW -> OpenWakeWordDevice(appContext, okHttpClient)
-            WAKE_DEVICE_LIVEKIT -> LiveKitWakeWordDevice(appContext)
+            WAKE_DEVICE_OWW -> OpenWakeWordDevice(appContext, okHttpClient, sensitivity)
+            WAKE_DEVICE_LIVEKIT -> LiveKitWakeWordDevice(appContext, sensitivity)
             WAKE_DEVICE_NOTHING -> null
         }
     }

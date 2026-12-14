@@ -34,6 +34,18 @@ suspend fun importWakeModelFile(context: Context, source: Uri, target: File) {
     }
 }
 
+const val MAX_WAKE_SENSITIVITY = 4
+
+/**
+ * Moves the model's [threshold] towards 0 for a positive [sensitivity] (more detections) or towards
+ * 1 for a negative one (fewer detections), by fifths of the gap, so it never reaches 0 or 1.
+ */
+fun adjustWakeThreshold(threshold: Float, sensitivity: Int): Float {
+    val step = sensitivity.coerceIn(-MAX_WAKE_SENSITIVITY, MAX_WAKE_SENSITIVITY) /
+        (MAX_WAKE_SENSITIVITY + 1f)
+    return if (step >= 0) threshold * (1 - step) else threshold + (1 - threshold) * -step
+}
+
 interface WakeDevice {
     val state: StateFlow<WakeState>
 

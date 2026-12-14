@@ -75,6 +75,8 @@ class MainSettingsViewModel @Inject constructor(
         updateData { it.setInputDevice(value) }
     fun setWakeDevice(value: WakeDevice) =
         updateData { it.setWakeDevice(value) }
+    fun setWakeSensitivity(value: Int) =
+        updateData { it.setWakeSensitivity(value) }
     fun setSpeechOutputDevice(value: SpeechOutputDevice) =
         updateData { it.setSpeechOutputDevice(value) }
     fun setSttPlaySound(value: SttPlaySound) =

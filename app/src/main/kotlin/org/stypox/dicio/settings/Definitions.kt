@@ -23,9 +23,11 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.SpeakerPhone
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import org.stypox.dicio.R
+import org.stypox.dicio.io.wake.MAX_WAKE_SENSITIVITY
 import org.stypox.dicio.settings.datastore.InputDevice
 import org.stypox.dicio.settings.datastore.Language
 import org.stypox.dicio.settings.datastore.SpeechOutputDevice
@@ -155,6 +157,17 @@ fun wakeDevice() = ListSetting(
             name = stringResource(R.string.pref_wake_method_disabled),
         )
     )
+)
+
+@Composable
+fun wakeSensitivity() = IntSetting(
+    title = stringResource(R.string.pref_wake_sensitivity),
+    icon = Icons.Default.Tune,
+    description = @Composable {
+        if (it == 0) stringResource(R.string.pref_wake_sensitivity_default) else "%+d".format(it)
+    },
+    minimum = -MAX_WAKE_SENSITIVITY,
+    maximum = MAX_WAKE_SENSITIVITY,
 )
 
 @Composable

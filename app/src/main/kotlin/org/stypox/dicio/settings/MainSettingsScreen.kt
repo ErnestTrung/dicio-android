@@ -153,6 +153,11 @@ private fun MainSettingsScreen(
                 viewModel::setWakeDevice,
             )
         }
+        if (wakeDevice != WakeDevice.WAKE_DEVICE_NOTHING) {
+            item {
+                wakeSensitivity().Render(settings.wakeSensitivity, viewModel::setWakeSensitivity)
+            }
+        }
         if (wakeDevice != WakeDevice.WAKE_DEVICE_NOTHING &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
         ) {

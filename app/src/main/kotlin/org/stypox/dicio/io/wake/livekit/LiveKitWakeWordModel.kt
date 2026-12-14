@@ -4,6 +4,7 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import ai.onnxruntime.TensorInfo
+import org.stypox.dicio.io.wake.adjustWakeThreshold
 import java.io.File
 import java.nio.FloatBuffer
 import java.nio.LongBuffer
@@ -16,7 +17,7 @@ import java.nio.LongBuffer
  * explicit inputs/outputs (`chunk`, then `audio`, `sub0..2`, `k`, `v`, `conv`, `ctx`, `step` and the
  * matching `*_out`). State starts as all zeros.
  */
-class LiveKitWakeWordModel(modelFile: File) : AutoCloseable {
+class LiveKitWakeWordModel(modelFile: File, sensitivity: Int = 0) : AutoCloseable {
 
     private val env = OrtEnvironment.getEnvironment()
     private val session: OrtSession = env.createSession(
@@ -24,8 +25,12 @@ class LiveKitWakeWordModel(modelFile: File) : AutoCloseable {
         OrtSession.SessionOptions().apply { setIntraOpNumThreads(1) },
     )
 
-    /** Threshold stored in the model's metadata by the trainer (0.5 by default). */
-    val threshold: Float = session.metadata.customMetadata["threshold"]?.toFloatOrNull() ?: 0.5f
+    /** Threshold stored in the model's metadata by the trainer (0.5 by default), adjusted by the
+     * user's sensitivity setting. */
+    val threshold: Float = adjustWakeThreshold(
+        session.metadata.customMetadata["threshold"]?.toFloatOrNull() ?: 0.5f,
+        sensitivity,
+    )
 
     private val stateNames: List<String> = session.inputNames.filter { it != CHUNK }
     private val stateShapes: Map<String, LongArray> =

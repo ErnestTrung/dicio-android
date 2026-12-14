@@ -14,6 +14,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.stypox.dicio.io.wake.WakeDevice
 import org.stypox.dicio.io.wake.WakeState
+import org.stypox.dicio.io.wake.adjustWakeThreshold
 import org.stypox.dicio.io.wake.importWakeModelFile
 import org.stypox.dicio.ui.util.Progress
 import org.stypox.dicio.util.FileToDownload
@@ -24,6 +25,7 @@ import java.io.IOException
 class OpenWakeWordDevice(
     @param:ApplicationContext private val appContext: Context,
     private val okHttpClient: OkHttpClient,
+    sensitivity: Int,
 ) : WakeDevice {
     private val _state: MutableStateFlow<WakeState>
     override val state: StateFlow<WakeState>
@@ -40,6 +42,7 @@ class OpenWakeWordDevice(
         if (userWakeFileExists) listOf(melFile, embFile)
         else listOf(melFile, embFile, wakeFile)
 
+    private val threshold = adjustWakeThreshold(0.8f, sensitivity)
     private val audio = FloatArray(OwwModel.MEL_INPUT_COUNT)
     private var model: OwwModel? = null
 
@@ -108,7 +111,7 @@ class OpenWakeWordDevice(
             audio[i] = audio16bitPcm[i].toFloat() / 32768.0f
         }
 
-        return model!!.processFrame(audio) > 0.8f
+        return model!!.processFrame(audio) > threshold
     }
 
     override fun frameSize(): Int {

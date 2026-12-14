@@ -96,6 +96,8 @@
     <string name="pref_wake_method_disabled">Disabled</string>
     <string name="pref_wake_method_openwakeword">OpenWakeWord offline audio processing</string>
     <string name="pref_wake_method_livekit">livekit-wakeword offline audio processing</string>
+    <string name="pref_wake_sensitivity">Wake word sensitivity</string>
+    <string name="pref_wake_sensitivity_default">Default</string>
     <string name="pref_wake_overlay">Show over other apps when the wake word is detected</string>
     <string name="pref_wake_custom_delete">Delete custom wake word</string>
     <string name="pref_wake_custom_delete_summary">Return to default \"Hey Dicio\" wake word</string>
